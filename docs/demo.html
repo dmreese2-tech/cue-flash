@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live demo · Cue Flash · Upstage Systems</title>
+<meta name="theme-color" content="#0B0E11">
+<link rel="icon" type="image/svg+xml" href="assets/logos/favicon.svg">
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="site/chrome.css">
+<style>
+  .uc-wrap.wide{max-width:1440px}
+  .bar{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:20px 0 16px}
+  .bar img{width:44px;height:auto}
+  .bar h1{margin:0;font:600 28px/32px var(--font-display);text-transform:uppercase;letter-spacing:.02em}
+  .bar p{margin:0;color:var(--text-muted);font-size:14px;flex:1 1 320px}
+  .bar .btn{min-height:40px;font-size:12px}
+  .split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
+  @media (max-width:1000px){.split{grid-template-columns:1fr}}
+  .pane{background:var(--bg-raised);border:1px solid var(--border);border-radius:4px;overflow:hidden}
+  .pane-head{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid var(--border)}
+  .pane-head a{font:500 12px/16px var(--font-display);letter-spacing:.12em;text-transform:uppercase;color:var(--accent);text-decoration:none}
+  .control-frame{display:block;width:100%;height:1180px;border:0;background:var(--bg)}
+  @media (max-width:1000px){.control-frame{height:1500px}}
+  .device{padding:28px;background:#05070A}
+  .device-body{position:relative;border:10px solid #1B2028;border-radius:22px;box-shadow:0 0 0 1px #2A323C;aspect-ratio:4/3;overflow:hidden;background:#0B0E11}
+  .device-body iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+  .sticky{position:sticky;top:16px}
+  .tips{margin:16px 14px;padding:0 0 0 18px;color:var(--text-muted);font-size:14px}
+  .tips li{margin-bottom:6px}
+</style>
+</head>
+<body>
+<header class="uc-header"><div class="uc-wrap"><a class="uc-logo" href="https://upstage.systems/" aria-label="Upstage Systems home"><img src="site/lockup-horizontal-on-dark.svg" alt="Upstage Systems" width="180" height="51"></a><nav class="uc-nav" aria-label="Main"><a href="https://upstage.systems/#recent">Recent</a><a href="https://upstage.systems/#earlier">Earlier</a><a href="https://apps.upstage.systems/" aria-current="page">Apps</a></nav></div></header>
+
+<main class="uc-wrap wide">
+  <div class="bar">
+    <img src="assets/logos/cueflash-mark-on-dark.svg" alt="">
+    <h1>Cue Flash live demo</h1>
+    <p>Runs only in this browser, with no server. Send a cue on the left and it lands on the display on the right.</p>
+    <a class="btn" href="./">Install and download</a>
+  </div>
+  <div class="split">
+    <div class="pane">
+      <div class="pane-head"><span class="label">Control panel · booth</span><a href="control.html" target="_blank" rel="noopener">Open full page &nearr;</a></div>
+      <iframe class="control-frame" src="control.html?embed=1" title="Cue Flash control panel"></iframe>
+    </div>
+    <div class="sticky">
+      <div class="pane">
+        <div class="pane-head"><span class="label">Display · onstage iPad</span><a href="display.html?name=Second+screen" target="_blank" rel="noopener">Open in a new window &nearr;</a></div>
+        <div class="device"><div class="device-body"><iframe src="display.html?name=Demo+iPad" title="Cue Flash display"></iframe></div></div>
+        <ul class="tips">
+          <li>Tap or click the display to confirm a cue. The control panel shows it was seen.</li>
+          <li>Number keys 1 to 9 fire quick cues. Esc clears the screen.</li>
+          <li>Open the display in a new window and drag it to a second monitor to try it full screen.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="uc-footer"><div class="uc-wrap"><img src="site/mark-on-dark.svg" alt=""><div class="uc-name">Douglas Reese</div></div></footer>
+</body>
+</html>

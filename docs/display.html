@@ -1,238 +1,228 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Cue Flash - Display (Demo)</title>
+<title>Cue Flash · Display</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Cue Flash">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0B0E11">
+<link rel="icon" type="image/svg+xml" href="assets/logos/favicon.svg">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <style>
-  html, body {
-    margin: 0;
-    padding: 0;
-    width: 100%;
-    height: 100%;
-    background: #0b0b0c;
-    overflow: hidden;
-    -webkit-user-select: none;
-    user-select: none;
-  }
-  * { box-sizing: border-box; }
+  /* Kept to CSS that iOS 9 Safari understands: prefixed flex, no gap, no vars. */
+  @font-face{font-family:"Oswald";font-weight:600;src:url(assets/fonts/oswald-600.woff2) format("woff2")}
+  @font-face{font-family:"Oswald";font-weight:500;src:url(assets/fonts/oswald-500.woff2) format("woff2")}
+  html, body { margin:0; padding:0; width:100%; height:100%; background:#0B0E11; overflow:hidden;
+    -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  * { box-sizing:border-box; }
+  .fill { position:fixed; top:0; left:0; right:0; bottom:0; }
+  .center { display:-webkit-box; display:-webkit-flex; display:flex;
+    -webkit-box-orient:vertical; -webkit-flex-direction:column; flex-direction:column;
+    -webkit-box-align:center; -webkit-align-items:center; align-items:center;
+    -webkit-box-pack:center; -webkit-justify-content:center; justify-content:center; text-align:center; }
 
-  #stage {
-    position: fixed;
-    top: 0; left: 0; right: 0; bottom: 0;
-    display: -webkit-box;
-    display: -webkit-flex;
-    display: flex;
-    -webkit-box-align: center;
-    -webkit-align-items: center;
-    align-items: center;
-    -webkit-box-pack: center;
-    -webkit-justify-content: center;
-    justify-content: center;
-    text-align: center;
-    padding: 6%;
-  }
-  #stage.bg-dark   { background: #0b0b0c; color: #f2efe4; }
-  #stage.bg-light  { background: #f2efe4; color: #0b0b0c; }
-  #stage.bg-urgent { background: #e8402c; color: #ffffff; }
+  #idle { background:#0B0E11; color:#5B6472; font-family:"Oswald","Arial Narrow","Helvetica Neue",Arial,sans-serif; padding:6%; }
+  #idle img { width:96px; height:auto; opacity:.55; margin-bottom:28px; }
+  #idle .row { font-size:14px; letter-spacing:3px; text-transform:uppercase; font-weight:500; }
+  #idle .dot { display:inline-block; width:10px; height:10px; border-radius:50%; background:#5B6472; margin-right:10px; vertical-align:1px; }
+  #idle .dot.live { background:#3FB950; }
+  #idle .dot.poll { background:#E8A33D; }
+  #idleClock { margin-top:36px; font-size:64px; line-height:1; color:#3C4A58; font-weight:500; letter-spacing:2px; }
+  #idleName { margin-top:14px; font-size:12px; letter-spacing:3px; color:#3C4A58; text-transform:uppercase; }
 
-  #displayText {
-    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-    font-weight: 800;
-    line-height: 1.02;
-    margin: 0;
-    white-space: pre-wrap;
-  }
+  #stage { padding:5%; -webkit-transition:opacity .12s; transition:opacity .12s; }
+  #stage.bg-dark   { background:#0B0E11; color:#EDEFF2; }
+  #stage.bg-light  { background:#EDEFF2; color:#0B0E11; }
+  #stage.bg-urgent { background:#E5534B; color:#FFFFFF; }
+  #stage.warn #displayText { color:#E8A33D; }
+  #stage.bg-light.warn #displayText { color:#A86A10; }
 
-  #idle {
-    position: fixed;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background: #0b0b0c;
-    display: -webkit-box;
-    display: -webkit-flex;
-    display: flex;
-    -webkit-box-orient: vertical;
-    -webkit-flex-direction: column;
-    flex-direction: column;
-    -webkit-box-align: center;
-    -webkit-align-items: center;
-    align-items: center;
-    -webkit-box-pack: center;
-    -webkit-justify-content: center;
-    justify-content: center;
-    color: #4a4a4a;
-    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
-    text-align: center;
-    padding: 8%;
-  }
-  #idle .dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: #4a4a4a;
-    margin-bottom: 14px;
-  }
-  #idle .dot.live { background: #3fae55; }
-  #idle .label {
-    font-size: 13px;
-    letter-spacing: 2px;
-    text-transform: uppercase;
-  }
-  #idle .sub {
-    margin-top: 14px;
-    font-size: 11px;
-    letter-spacing: 1px;
-    color: #333;
-    max-width: 320px;
-  }
+  #displayText { font-family:"Helvetica Neue",Helvetica,Arial,sans-serif; font-weight:800; line-height:1.02; margin:0;
+    white-space:pre-wrap; word-wrap:break-word; max-width:100%; }
+  #stage.is-timer #displayText { font-family:"Oswald","Arial Narrow","Helvetica Neue",Arial,sans-serif; font-weight:600;
+    letter-spacing:.02em; white-space:nowrap; }
+  #timerLabel { display:none; margin-top:2%; font-family:"Oswald","Arial Narrow",Arial,sans-serif; font-weight:500;
+    text-transform:uppercase; letter-spacing:.12em; opacity:.8; }
+  #stage.is-timer #timerLabel { display:block; }
+
+  #seen { position:absolute; left:0; right:0; bottom:3%; text-align:center; font-family:"Oswald","Arial Narrow",Arial,sans-serif;
+    font-weight:500; font-size:14px; letter-spacing:3px; text-transform:uppercase; opacity:.5; }
+  #stage.bg-urgent #seen { opacity:.85; }
 </style>
 </head>
 <body>
 
-<div id="idle">
-  <div class="dot" id="statusDot"></div>
-  <div class="label" id="statusLabel">CONNECTING&hellip;</div>
-  <div class="sub">DEMO DISPLAY &mdash; RUNS ON A GITHUB CODESPACE THAT SLEEPS WHEN IDLE</div>
+<div id="idle" class="fill center">
+  <img src="assets/logos/cueflash-mark-on-dark.svg" alt="">
+  <div class="row"><span class="dot" id="statusDot"></span><span id="statusLabel">Connecting&hellip;</span></div>
+  <div id="idleClock"></div>
+  <div id="idleName"></div>
 </div>
 
-<div id="stage" class="bg-dark" style="display:none;">
+<div id="stage" class="fill center bg-dark" style="display:none;">
   <div id="displayText"></div>
+  <div id="timerLabel"></div>
+  <div id="seen"></div>
 </div>
 
-<script src="cueflash-config.js"></script>
+<script src="js/config.js"></script>
+<script src="js/cueflash-core.js"></script>
+<script src="js/cueflash-link.js"></script>
 <script>
 (function () {
-  var API_BASE = window.CUEFLASH_API_BASE || '';
-
   var stage = document.getElementById('stage');
   var idle = document.getElementById('idle');
   var textEl = document.getElementById('displayText');
+  var labelEl = document.getElementById('timerLabel');
+  var seenEl = document.getElementById('seen');
   var statusDot = document.getElementById('statusDot');
   var statusLabel = document.getElementById('statusLabel');
-  var flashTimer = null;
+  var idleClock = document.getElementById('idleClock');
 
-  function setStatus(connected) {
-    statusDot.className = 'dot' + (connected ? ' live' : '');
-    statusLabel.innerHTML = connected ? 'READY &mdash; WAITING FOR CUE' : 'CONNECTING&hellip;';
+  // ?name=Stage+Left labels this display; ?clock=0 hides the idle clock.
+  var params = {};
+  location.search.replace(/[?&]([^=&]+)=([^&]*)/g, function (m, k, v) {
+    try { params[k] = decodeURIComponent(v.replace(/\+/g, ' ')); } catch (e) {}
+  });
+  var name = String(params.name || '').slice(0, 24);
+  document.getElementById('idleName').appendChild(document.createTextNode(name));
+  if (params.clock === '0') idleClock.style.display = 'none';
+
+  var state = null, ack = null, offset = 0, flashTimer = null, tickTimer = null, lastText = '', lastLen = -1;
+
+  function text(el, t) { el.innerHTML = ''; el.appendChild(document.createTextNode(t)); }
+
+  function show(el, on) {
+    if (!on) { el.style.display = 'none'; return; }
+    el.style.display = '-webkit-box'; el.style.display = '-webkit-flex'; el.style.display = 'flex';
   }
 
-  function clearFlashTimer() {
-    if (flashTimer) { clearInterval(flashTimer); flashTimer = null; }
-    stage.style.opacity = '1';
-  }
-
-  function startFlashTimer() {
-    clearFlashTimer();
-    var visible = true;
-    flashTimer = setInterval(function () {
-      visible = !visible;
-      stage.style.opacity = visible ? '1' : '0.15';
-    }, 500);
+  function setStatus(s) {
+    statusDot.className = 'dot' + (s === 'live' || s === 'demo' ? ' live' : s === 'poll' ? ' poll' : '');
+    var label = 'Connecting\u2026';
+    if (s === 'live' || s === 'demo') label = 'Ready \u2014 waiting for cue';
+    else if (s === 'poll') label = 'Ready (slow link) \u2014 waiting for cue';
+    else if (CueLink.transport === 'demo') label = 'Waiting for the control panel';
+    text(statusLabel, label);
   }
 
   function fitText() {
-    var maxWidth = stage.clientWidth * 0.92;
-    var maxHeight = stage.clientHeight * 0.8;
-    var size = 260;
+    var isTimer = state && state.kind === 'timer';
+    var maxWidth = stage.clientWidth * 0.9;
+    var maxHeight = stage.clientHeight * (isTimer ? 0.6 : 0.8);
+    var size = Math.max(24, Math.min(480, Math.round(stage.clientHeight * 0.8)));
     textEl.style.fontSize = size + 'px';
-    var i = 0;
-    while ((textEl.scrollWidth > maxWidth || textEl.scrollHeight > maxHeight) && size > 18 && i < 80) {
-      size -= 4;
+    var guard = 0;
+    while ((textEl.scrollWidth > maxWidth || textEl.offsetHeight > maxHeight) && size > 16 && guard < 120) {
+      size = Math.floor(size * 0.94);
       textEl.style.fontSize = size + 'px';
-      i++;
+      guard++;
+    }
+    labelEl.style.fontSize = Math.max(14, Math.round(size * 0.16)) + 'px';
+  }
+
+  function stopFlash() {
+    if (flashTimer) { clearInterval(flashTimer); flashTimer = null; }
+    stage.style.opacity = '1';
+  }
+  function startFlash() {
+    if (flashTimer) return;
+    var on = true;
+    flashTimer = setInterval(function () { on = !on; stage.style.opacity = on ? '1' : '0.18'; }, 500);
+  }
+
+  function renderSeen() {
+    var seen = ack && state && ack.id === state.id;
+    text(seenEl, seen ? '\u2713 Seen' : 'Tap to confirm');
+  }
+
+  function tick() {
+    if (!state || !state.active || state.kind !== 'timer') return;
+    var left = state.endsAt - (Date.now() + offset);
+    var over = left <= 0;
+    var cls = 'fill center is-timer bg-' + (over ? 'urgent' : state.mode) + (!over && left <= 60000 ? ' warn' : '');
+    if (stage.className !== cls) stage.className = cls;
+    var t = CueCore.formatClock(left);
+    if (t !== lastText) {
+      lastText = t;
+      text(textEl, t);
+      if (t.length !== lastLen) { lastLen = t.length; fitText(); }
+    }
+    if (over || state.flash) startFlash(); else stopFlash();
+  }
+
+  function render() {
+    if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+    stopFlash();
+    lastText = ''; lastLen = -1;
+    if (!state || !state.active) { show(stage, false); show(idle, true); return; }
+    show(idle, false); show(stage, true);
+    if (state.kind === 'timer') {
+      text(labelEl, state.message || 'Time left');
+      tick();
+      tickTimer = setInterval(tick, 250);
+    } else {
+      text(labelEl, '');
+      stage.className = 'fill center bg-' + state.mode;
+      text(textEl, state.message);
+      fitText();
+      if (state.flash) startFlash();
+    }
+    renderSeen();
+  }
+
+  function onSnapshot(snap) {
+    if (!snap || !snap.state) return;
+    if (snap.serverTime) offset = snap.serverTime - Date.now();
+    var before = state ? state.id + ':' + state.active : '';
+    state = snap.state;
+    ack = snap.ack;
+    if (state.id + ':' + state.active !== before) render();
+    else if (state.active) renderSeen();
+  }
+
+  var link = CueLink.open({ role: 'display', name: name, onSnapshot: onSnapshot, onStatus: setStatus });
+
+  // Tap anywhere on a cue to tell the booth you saw it.
+  var lastTap = 0;
+  function onTap(e) {
+    requestWakeLock();
+    if (Date.now() - lastTap < 400) return;
+    lastTap = Date.now();
+    if (!state || !state.active) return;
+    if (!(ack && ack.id === state.id)) {
+      link.ack(state.id);
+      ack = { id: state.id, at: Date.now() };
+      renderSeen();
     }
   }
+  stage.addEventListener('touchend', onTap, false);
+  stage.addEventListener('click', onTap, false);
+  idle.addEventListener('click', function () { requestWakeLock(); }, false);
 
-  function applyState(state) {
-    if (!state) return;
-    if (!state.active || !state.message) {
-      stage.style.display = 'none';
-      idle.style.display = '-webkit-box';
-      idle.style.display = '-webkit-flex';
-      idle.style.display = 'flex';
-      clearFlashTimer();
-      return;
-    }
-    idle.style.display = 'none';
-    stage.style.display = '-webkit-box';
-    stage.style.display = '-webkit-flex';
-    stage.style.display = 'flex';
-    stage.className = 'bg-' + (state.mode || 'dark');
-    textEl.innerHTML = '';
-    textEl.appendChild(document.createTextNode(state.message));
-    fitText();
-    if (state.flash) { startFlashTimer(); } else { clearFlashTimer(); }
+  // Keep the screen awake where the browser allows it (iPadOS 16.4+, Chrome).
+  // Older iPads: set Auto-Lock to Never.
+  var wakeLock = null;
+  function requestWakeLock() {
+    if (wakeLock || !navigator.wakeLock || !navigator.wakeLock.request) return;
+    navigator.wakeLock.request('screen').then(function (l) {
+      wakeLock = l;
+      l.addEventListener('release', function () { wakeLock = null; });
+    }, function () {});
   }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) requestWakeLock(); });
 
-  window.onresize = function () { if (stage.style.display !== 'none') fitText(); };
-
-  // ---- Transport: WebSocket, falling back to polling ----
-  var usingPoll = false;
-  var pollTimer = null;
-  var ws = null;
-
-  function poll() {
-    var xhr = new XMLHttpRequest();
-    xhr.open('GET', API_BASE + '/api/state', true);
-    xhr.onreadystatechange = function () {
-      if (xhr.readyState === 4) {
-        if (xhr.status === 200) {
-          try { applyState(JSON.parse(xhr.responseText)); setStatus(true); } catch (e) {}
-        } else {
-          setStatus(false);
-        }
-        pollTimer = setTimeout(poll, 1000);
-      }
-    };
-    xhr.send();
+  function clock() {
+    var d = new Date(Date.now() + offset);
+    var h = d.getHours() % 12 || 12, m = d.getMinutes();
+    text(idleClock, h + ':' + (m < 10 ? '0' : '') + m);
   }
+  clock(); setInterval(clock, 5000);
 
-  function startPolling() {
-    if (usingPoll) return;
-    usingPoll = true;
-    poll();
-  }
-
-  function wsUrl() {
-    if (API_BASE) {
-      // Turn https://... into wss://... (or http:// into ws://)
-      return API_BASE.replace(/^http/, 'ws');
-    }
-    var proto = (window.location.protocol === 'https:') ? 'wss://' : 'ws://';
-    return proto + window.location.host;
-  }
-
-  function connect() {
-    try {
-      ws = new WebSocket(wsUrl());
-    } catch (e) {
-      startPolling();
-      return;
-    }
-    var openedOk = false;
-    ws.onopen = function () {
-      openedOk = true;
-      usingPoll = false;
-      if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
-      setStatus(true);
-    };
-    ws.onmessage = function (evt) {
-      try { applyState(JSON.parse(evt.data)); } catch (e) {}
-    };
-    ws.onerror = function () {
-      if (!openedOk) startPolling();
-    };
-    ws.onclose = function () {
-      setStatus(false);
-      if (!usingPoll) startPolling();
-      setTimeout(connect, 3000);
-    };
-  }
-
-  connect();
+  window.onresize = function () { if (state && state.active) { lastLen = -1; fitText(); } };
 })();
 </script>
 </body>

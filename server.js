@@ -1,113 +1,172 @@
-// Cue Flash Server
-// Serves the control panel (desktop) and display client (iPad/iPhone, iOS 9+),
-// pushes messages over WebSocket, and exposes a plain HTTP API for
-// Bitfocus Companion (or anything else that can fire a GET/POST request).
+// Cue Flash server
+// Serves the control panel (any desktop or phone browser) and the display
+// (iPad/iPhone, iOS 9+), pushes cues over WebSocket with a polling
+// fallback, and exposes a plain HTTP API for Bitfocus Companion or
+// anything else that can send a GET or POST request.
 
 var express = require('express');
 var path = require('path');
 var http = require('http');
+var os = require('os');
+var crypto = require('crypto');
 var WebSocket = require('ws');
+var CueCore = require('./public/js/cueflash-core.js');
+var pkg = require('./package.json');
 
 var app = express();
 var server = http.createServer(app);
-var wss = new WebSocket.Server({ server: server });
+var wss = new WebSocket.Server({ server: server, maxPayload: 4096 });
 
-app.use(express.json());
-app.use(express.static(path.join(__dirname, 'public')));
+app.disable('x-powered-by');
+app.use(express.json({ limit: '4kb' }));
+app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
 
-// Shared-secret token, required on write endpoints once this is exposed to
-// the public internet. Set it as an environment variable on your host
-// (e.g. Render's dashboard). Locally, it defaults to unset = no auth
-// required, so nothing changes for LAN-only use.
+// ---- Optional shared-secret token for write endpoints ----
+// Unset (the default) means no token is needed, which suits a booth LAN.
+// Set CUEFLASH_TOKEN before exposing the server beyond the local network.
 var CUEFLASH_TOKEN = process.env.CUEFLASH_TOKEN || '';
 
+function sameSecret(a, b) {
+  var ha = crypto.createHash('sha256').update(String(a)).digest();
+  var hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
+
 function checkToken(req, res, next) {
-  if (!CUEFLASH_TOKEN) return next(); // no token configured -> auth disabled
-  var supplied = req.query.token || (req.body && req.body.token) || req.get('x-cueflash-token');
-  if (supplied !== CUEFLASH_TOKEN) {
+  if (!CUEFLASH_TOKEN) return next();
+  var supplied = req.get('x-cueflash-token') || req.query.token || (req.body && req.body.token) || '';
+  if (!sameSecret(supplied, CUEFLASH_TOKEN)) {
     return res.status(401).json({ ok: false, error: 'invalid or missing token' });
   }
   next();
 }
 
-var VALID_MODES = ['dark', 'light', 'urgent'];
+// ---- State ----
+var hub = new CueCore.Hub({ onChange: broadcast });
 
-var lastState = {
-  active: false,
-  message: '',
-  mode: 'dark',
-  flash: false,
-  ts: Date.now()
-};
-
-function broadcast(state) {
-  lastState = state;
-  var payload = JSON.stringify(state);
+function broadcast(snap) {
+  var payload = JSON.stringify(snap || hub.snapshot());
   wss.clients.forEach(function (client) {
-    if (client.readyState === WebSocket.OPEN) {
-      client.send(payload);
-    }
+    if (client.readyState === WebSocket.OPEN) client.send(payload);
   });
 }
 
-function buildState(message, mode, flash) {
-  return {
-    active: true,
-    message: String(message).slice(0, 80),
-    mode: VALID_MODES.indexOf(mode) !== -1 ? mode : 'dark',
-    flash: !!flash,
-    ts: Date.now()
-  };
+function input(req) {
+  // Query string for Companion GET buttons, JSON body for POST.
+  var q = req.query || {};
+  var b = req.body || {};
+  var out = {};
+  ['message', 'mode', 'flash', 'clear', 'clearAfter', 'seconds', 'minutes', 'label'].forEach(function (k) {
+    out[k] = b[k] != null ? b[k] : q[k];
+  });
+  if (out.clearAfter == null) out.clearAfter = out.clear;
+  return out;
 }
 
-// ---- HTTP API (this is what Bitfocus Companion should hit) ----
+function reply(res, result) {
+  if (!result.ok) return res.status(400).json(result);
+  res.json({ ok: true, state: hub.state, displays: hub.displayCount() });
+}
 
-// GET /api/flash?message=WRAP+UP&mode=urgent&flash=1&token=...
-app.get('/api/flash', checkToken, function (req, res) {
-  var message = req.query.message;
-  if (!message) return res.status(400).json({ ok: false, error: 'message is required' });
-  var flash = req.query.flash === '1' || req.query.flash === 'true';
-  broadcast(buildState(message, req.query.mode, flash));
-  res.json({ ok: true, state: lastState });
+// ---- HTTP API ----
+
+// GET /api/flash?message=WRAP+UP&mode=urgent&flash=1&clear=10
+app.all('/api/flash', checkToken, function (req, res) {
+  reply(res, hub.flash(input(req)));
 });
 
-// POST /api/flash  { "message": "WRAP UP", "mode": "urgent", "flash": true, "token": "..." }
-app.post('/api/flash', checkToken, function (req, res) {
-  var body = req.body || {};
-  if (!body.message) return res.status(400).json({ ok: false, error: 'message is required' });
-  broadcast(buildState(body.message, body.mode, body.flash));
-  res.json({ ok: true, state: lastState });
+// GET /api/timer?minutes=5&label=TIME+LEFT   (or seconds=300)
+app.all('/api/timer', checkToken, function (req, res) {
+  reply(res, hub.timer(input(req)));
 });
 
-// GET or POST /api/clear?token=...
+// GET or POST /api/clear
 app.all('/api/clear', checkToken, function (req, res) {
-  broadcast({ active: false, message: '', mode: 'dark', flash: false, ts: Date.now() });
-  res.json({ ok: true });
+  reply(res, hub.clear());
 });
 
-// Polling fallback for the display client (also handy for debugging).
-// CORS-open since this is a harmless read used by the GitHub Pages status
-// page to check whether the demo Codespace is currently awake.
+// Polling fallback for displays, and a status read for Companion
+// feedback or a status page. Read-only, so it is open to other origins.
 app.get('/api/state', function (req, res) {
   res.set('Access-Control-Allow-Origin', '*');
-  res.json(lastState);
+  res.set('Cache-Control', 'no-store');
+  var id = req.query.client;
+  if (id && /^[a-z0-9]{4,40}$/i.test(id)) hub.join('poll-' + id, req.query.role, req.query.name);
+  res.json(hub.snapshot());
 });
 
-// ---- WebSocket ----
-wss.on('connection', function (ws) {
-  // Send current state immediately so a freshly-opened display catches up
-  ws.send(JSON.stringify(lastState));
+// A performer tapped the display. No token: it only marks the current
+// cue as seen, and the display never holds the token.
+app.post('/api/ack', function (req, res) {
+  var b = req.body || {};
+  res.json(hub.acknowledge(b.id, b.name));
 });
 
-// ---- Convenience redirects ----
+app.get('/api/version', function (req, res) {
+  res.json({ name: 'Cue Flash', version: pkg.version });
+});
+
 app.get('/', function (req, res) {
   res.redirect('/control.html');
 });
 
-var PORT = process.env.PORT || 3000;
-server.listen(PORT, function () {
-  console.log('Cue Flash server listening on port ' + PORT);
-  console.log('Control panel:  http://<this-machine-ip>:' + PORT + '/control.html');
-  console.log('Display client: http://<this-machine-ip>:' + PORT + '/display.html');
-  console.log('Companion API:  http://<this-machine-ip>:' + PORT + '/api/flash?message=WRAP+UP&mode=urgent&flash=1');
+// ---- WebSocket ----
+var nextClient = 1;
+wss.on('connection', function (ws) {
+  ws.clientId = 'ws-' + (nextClient++);
+  ws.isAlive = true;
+  ws.on('pong', function () { ws.isAlive = true; });
+  ws.on('message', function (raw) {
+    var msg;
+    try { msg = JSON.parse(String(raw)); } catch (e) { return; }
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.type === 'hello') hub.join(ws.clientId, msg.role, msg.name);
+    else if (msg.type === 'ack') hub.acknowledge(msg.id, msg.name);
+  });
+  ws.on('close', function () { hub.leave(ws.clientId); });
+  ws.send(JSON.stringify(hub.snapshot()));
 });
+
+// Every 15 s: drop dead sockets (an iPad that slept), forget polling
+// clients we have not heard from, and send a heartbeat snapshot so
+// clients can tell a quiet link from a broken one.
+var heartbeat = setInterval(function () {
+  wss.clients.forEach(function (ws) {
+    if (!ws.isAlive) { hub.leave(ws.clientId); return ws.terminate(); }
+    ws.isAlive = false;
+    ws.ping();
+  });
+  var cutoff = Date.now() - 10000;
+  Object.keys(hub.clients).forEach(function (k) {
+    if (k.indexOf('poll-') === 0 && hub.clients[k].seen < cutoff) hub.leave(k);
+  });
+  broadcast();
+}, 15000);
+server.on('close', function () { clearInterval(heartbeat); });
+
+function lanAddresses() {
+  var out = [];
+  var nets = os.networkInterfaces();
+  Object.keys(nets).forEach(function (name) {
+    (nets[name] || []).forEach(function (n) {
+      if ((n.family === 'IPv4' || n.family === 4) && !n.internal) out.push(n.address);
+    });
+  });
+  return out.length ? out : ['localhost'];
+}
+
+var PORT = Number(process.env.PORT) || 3000;
+if (require.main === module) {
+  server.listen(PORT, function () {
+    console.log('Cue Flash ' + pkg.version + ' listening on port ' + PORT + (CUEFLASH_TOKEN ? ' (token required)' : ''));
+    lanAddresses().forEach(function (ip) {
+      var base = 'http://' + ip + ':' + PORT;
+      console.log('');
+      console.log('  Control panel:  ' + base + '/control.html');
+      console.log('  Display:        ' + base + '/display.html');
+      console.log('  Companion:      ' + base + '/api/flash?message=WRAP+UP&mode=urgent&flash=1');
+    });
+  });
+}
+
+module.exports = { app: app, server: server, hub: hub, wss: wss };

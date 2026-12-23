@@ -1,140 +1,159 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
-<title>Cue Flash — Live Demo</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cue Flash · Upstage Systems</title>
+<meta name="description" content="Send a message to the screen a performer or speaker can see: one tap for the usual cues, countdown timers, or type your own.">
+<meta name="theme-color" content="#0B0E11">
+<link rel="icon" type="image/svg+xml" href="assets/logos/favicon.svg">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="site/chrome.css">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Archivo+Black&display=swap');
-  :root{ --paper:#e8e5da; --ink:#0b0b0c; --amber:#ffb000; --red:#e8402c; --green:#3fae55; }
-  *{box-sizing:border-box;}
-  body{
-    margin:0; min-height:100vh; background:var(--ink); color:var(--paper);
-    font-family:'JetBrains Mono', monospace; display:flex; justify-content:center;
-  }
-  .wrap{ width:100%; max-width:560px; padding:40px 20px 60px; }
-  .cue-num{ font-size:11px; letter-spacing:.18em; color:var(--amber); font-weight:700; }
-  h1{ font-family:'Archivo Black', sans-serif; font-size:26px; margin:6px 0 0; }
-  p.sub{ color:rgba(232,229,218,.6); font-size:14px; line-height:1.6; margin-top:14px; }
+  section{padding-top:56px}
+  .eyebrow{font:500 12px/16px var(--font-display);letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)}
+  .hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:48px;align-items:center}
+  @media (max-width:820px){.hero{grid-template-columns:1fr}.hero-art{order:-1}}
+  h1,h2,h3{font-family:var(--font-display);font-weight:600;text-transform:uppercase;letter-spacing:.02em}
+  h1{font-size:60px;line-height:64px;margin:12px 0 16px}
+  h2{font-size:36px;line-height:40px;margin:8px 0 24px}
+  h3{font-size:20px;line-height:24px;margin:0 0 8px}
+  .lead{margin:0 0 28px;font-size:18px;line-height:28px;color:var(--text-muted);max-width:46ch}
+  .ctas{display:flex;flex-wrap:wrap;gap:12px}
+  .ctas .btn{min-height:48px;padding:0 20px}
+  .ver{display:block;margin-top:12px;font:500 12px/16px var(--font-mono);color:var(--text-faint)}
+  .hero-art{background:var(--bg-raised);border:1px solid var(--border);border-radius:4px;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center}
+  .hero-art img{width:52%;height:auto}
 
-  .status-box{
-    margin-top:28px; border:1.5px solid rgba(232,229,218,.25); border-radius:6px;
-    padding:22px; display:flex; align-items:flex-start; gap:14px;
-  }
-  .status-dot{ width:12px; height:12px; border-radius:50%; margin-top:5px; flex-shrink:0; background:rgba(232,229,218,.3); }
-  .status-dot.checking{ background:var(--amber); animation:pulse 1s infinite; }
-  .status-dot.live{ background:var(--green); }
-  .status-dot.asleep{ background:var(--red); }
-  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:.3;} }
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:24px}
+  .card{display:flex;flex-direction:column;gap:8px;padding:20px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text);text-decoration:none}
+  a.card:hover{background:var(--surface-hover);border-color:var(--border-strong)}
+  .card p{margin:0;font-size:14px;line-height:20px;color:var(--text-muted)}
+  .card .go{margin-top:auto;padding-top:8px;font:500 12px/16px var(--font-display);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
 
-  .status-title{ font-weight:800; font-size:14px; letter-spacing:.04em; }
-  .status-detail{ font-size:13px; color:rgba(232,229,218,.6); margin-top:6px; line-height:1.6; }
+  .features{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:24px 32px;margin:0;padding:0;list-style:none}
+  .features li{border-top:2px solid var(--border);padding-top:12px}
+  .features li strong{display:block;font:600 16px/20px var(--font-display);text-transform:uppercase;letter-spacing:.02em;margin-bottom:4px}
+  .features li span{font-size:14px;line-height:20px;color:var(--text-muted)}
 
-  a.demo-link{
-    display:inline-block; margin-top:16px; padding:14px 22px; background:var(--amber);
-    color:var(--ink); text-decoration:none; font-weight:800; border-radius:4px; font-size:14px;
-    letter-spacing:.04em;
-  }
-  a.demo-link.disabled{
-    background:rgba(232,229,218,.12); color:rgba(232,229,218,.35); pointer-events:none;
-  }
-
-  .section-label{
-    font-size:10.5px; letter-spacing:.16em; color:rgba(232,229,218,.55);
-    margin:34px 0 10px; display:flex; align-items:center; gap:8px;
-  }
-  .section-label::after{ content:''; flex:1; height:1px; background:rgba(232,229,218,.15); }
-
-  ol{ padding-left:20px; font-size:13.5px; line-height:1.9; color:rgba(232,229,218,.85); }
-  code{ background:rgba(232,229,218,.08); padding:2px 6px; border-radius:3px; font-size:12.5px; }
-  a{ color:var(--amber); }
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:24px}
+  ol{margin:0;padding-left:20px;color:var(--text-muted)}
+  ol li{margin-bottom:8px}
+  ol li strong{color:var(--text)}
+  code{font-family:var(--font-mono);font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:3px;padding:1px 6px;word-break:break-all}
+  .api code{display:block;padding:8px 10px;margin:6px 0 12px;overflow-x:auto;white-space:nowrap;word-break:normal}
+  .dl{display:flex;flex-direction:column;gap:12px}
+  .dl a{color:var(--accent)}
+  .note{font-size:14px;color:var(--text-faint);max-width:72ch}
+  @media (max-width:520px){h1{font-size:44px;line-height:48px}h2{font-size:30px;line-height:34px}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <a href="https://apps.upstage.systems/" style="font-size:11px; letter-spacing:.1em; text-decoration:none; display:inline-flex; align-items:center; gap:6px; margin-bottom:18px; color:rgba(232,229,218,.5);">&larr; APPS.UPSTAGE.SYSTEMS</a>
-  <div class="cue-num">CUE FLASH</div>
-  <h1>LIVE DEMO</h1>
-  <p class="sub">
-    A stage message-flash system: a control panel sends a message, it
-    appears full-screen on connected displays instantly. This demo runs in
-    a free GitHub Codespace — it goes to sleep after a period of inactivity
-    and has to be manually restarted by the maintainer, so it won't always
-    be online.
-  </p>
+<header class="uc-header"><div class="uc-wrap"><a class="uc-logo" href="https://upstage.systems/" aria-label="Upstage Systems home"><img src="site/lockup-horizontal-on-dark.svg" alt="Upstage Systems" width="180" height="51"></a><nav class="uc-nav" aria-label="Main"><a href="https://upstage.systems/#recent">Recent</a><a href="https://upstage.systems/#earlier">Earlier</a><a href="https://apps.upstage.systems/" aria-current="page">Apps</a></nav></div></header>
 
-  <div class="status-box">
-    <div class="status-dot checking" id="statusDot"></div>
-    <div>
-      <div class="status-title" id="statusTitle">CHECKING DEMO STATUS&hellip;</div>
-      <div class="status-detail" id="statusDetail">Pinging the Codespace.</div>
-      <a href="#" class="demo-link disabled" id="demoLink" target="_blank" rel="noopener">OPEN DEMO CONTROL PANEL</a>
-      <a href="#" class="demo-link disabled" id="demoDisplayLink" target="_blank" rel="noopener" style="margin-left:10px;">OPEN DEMO DISPLAY</a>
+<main>
+  <section>
+    <div class="uc-wrap hero">
+      <div>
+        <div class="eyebrow">Cueing · Stage messages</div>
+        <h1>Cue Flash</h1>
+        <p class="lead">Put a message on the screen a performer or speaker can see. One tap for the usual cues, a countdown for time calls, or type your own, and they tap the screen to tell you they saw it.</p>
+        <div class="ctas">
+          <a class="btn primary" href="demo.html">Try the live demo</a>
+          <a class="btn" href="downloads/Upstage-Cue-Flash-2.0.0.zip" download>Download for the booth</a>
+        </div>
+        <span class="ver">Version 2.0.0 · Windows, Mac, Raspberry Pi, Linux · needs Node.js 16+</span>
+      </div>
+      <div class="hero-art"><img src="assets/logos/cueflash-mark-on-dark.svg" alt="Cue Flash mark"></div>
     </div>
-  </div>
+  </section>
 
-  <div class="section-label">RUN YOUR OWN COPY</div>
-  <p class="sub" style="margin-top:0;">
-    The demo is for trying it out only. For an actual show, run your own
-    local copy — it's a two-minute setup and doesn't depend on the internet
-    or on someone else's Codespace being awake.
-  </p>
-  <ol>
-    <li>On the repo page, click <strong>Code → Download ZIP</strong> (or <code>git clone</code> it).</li>
-    <li>Install <a href="https://nodejs.org" target="_blank" rel="noopener">Node.js</a>, then in the folder run <code>npm install</code>.</li>
-    <li>Run <code>node server.js</code>, open the printed URL.</li>
-  </ol>
-  <p class="sub">Full instructions, iPad setup, and Bitfocus Companion wiring are in the repo's README.</p>
-</div>
+  <section>
+    <div class="uc-wrap">
+      <div class="eyebrow">Try it</div>
+      <h2>Live demo</h2>
+      <div class="grid">
+        <a class="card" href="demo.html"><span class="label">Both sides</span><h3>Demo with display</h3><p>The control panel and a stage display side by side. Send a cue and watch it land, then tap the display to confirm it.</p><span class="go">Open demo &rarr;</span></a>
+        <a class="card" href="control.html"><span class="label">In the booth</span><h3>Control panel</h3><p>Quick cues, countdown timers and custom messages, with a preview of what the performer sees.</p><span class="go">Open control panel &rarr;</span></a>
+        <a class="card" href="display.html?name=Demo+display"><span class="label">Onstage</span><h3>Display</h3><p>Open it in another window or on a second monitor of this computer. It shows each cue full screen.</p><span class="go">Open display &rarr;</span></a>
+      </div>
+      <p class="note" style="margin-top:16px">The demo runs only in this browser, with no server, so nothing you type leaves your computer. To reach an iPad or a monitor onstage, run Cue Flash on a booth computer.</p>
+    </div>
+  </section>
 
-<script src="cueflash-config.js"></script>
-<script>
-  // Fill this in once you have your Codespace's forwarded URL — see
-  // cueflash-config.js, which this page and control.html/display.html
-  // all read from, so there's only one place to update it.
-  var DEMO_BASE = window.CUEFLASH_API_BASE || "";
+  <section>
+    <div class="uc-wrap">
+      <div class="eyebrow">What it does</div>
+      <h2>Built for the booth</h2>
+      <ul class="features">
+        <li><strong>Quick cues</strong><span>Wrap up, stop, slow down, louder and more, each one tap or a number key. Edit the set for each show.</span></li>
+        <li><strong>Countdown timers</strong><span>10, 5, 2 or 1 minute, or any length. Turns amber in the last minute and counts overtime in red.</span></li>
+        <li><strong>Custom messages</strong><span>Type up to 80 characters and press Enter. Pick dark, light or urgent, steady or flashing.</span></li>
+        <li><strong>Tap to confirm</strong><span>The performer taps the screen and the booth sees it was seen, with the time.</span></li>
+        <li><strong>Confidence monitor</strong><span>The control panel shows what is on the display now and how many displays are connected.</span></li>
+        <li><strong>Auto-clear</strong><span>Have a cue clear itself after 10, 30 or 60 seconds, so nobody forgets to blank the screen.</span></li>
+        <li><strong>Companion and Stream Deck</strong><span>Every cue is a plain web address, so a Companion button can fire it with no extra module.</span></li>
+        <li><strong>No internet at the show</strong><span>Runs on the local network. Fonts and icons ship with it, and old iPads back to iOS 9 work as displays.</span></li>
+      </ul>
+    </div>
+  </section>
 
-  var dot = document.getElementById('statusDot');
-  var title = document.getElementById('statusTitle');
-  var detail = document.getElementById('statusDetail');
-  var link = document.getElementById('demoLink');
-  var displayLink = document.getElementById('demoDisplayLink');
+  <section id="install">
+    <div class="uc-wrap">
+      <div class="eyebrow">Run it locally</div>
+      <h2>Getting started</h2>
+      <div class="steps">
+        <div>
+          <h3>On the booth computer</h3>
+          <ol>
+            <li>Install <a href="https://nodejs.org/">Node.js</a> (the LTS version).</li>
+            <li><a href="downloads/Upstage-Cue-Flash-2.0.0.zip" download>Download Cue Flash</a> and unzip it.</li>
+            <li>Double-click <strong>Start Cue Flash.bat</strong> on Windows or <strong>Start Cue Flash.command</strong> on a Mac. On a Raspberry Pi or Linux, run <code>./start-cueflash.sh</code>. The first start installs two small packages, so it needs internet once.</li>
+            <li>The window lists this computer's addresses. Open the control panel address in a browser, for example <code>http://192.168.1.20:3000/control.html</code>.</li>
+          </ol>
+        </div>
+        <div>
+          <h3>On the iPad or iPhone</h3>
+          <ol>
+            <li>Join the same Wi-Fi as the booth computer.</li>
+            <li>In Safari, open the display address, for example <code>http://192.168.1.20:3000/display.html</code>. Add <code>?name=Stage+Left</code> to label it.</li>
+            <li>Tap Share, then <strong>Add to Home Screen</strong>, and open it from there for a clean full-screen view.</li>
+            <li>Set Auto-Lock to Never while you run the show. The display reconnects on its own if Wi-Fi drops.</li>
+          </ol>
+        </div>
+      </div>
+      <p class="note" style="margin-top:24px">To start it with Windows every time, the download includes <strong>install-service.js</strong>; the steps are in WINDOWS-STARTUP.md inside the ZIP.</p>
+    </div>
+  </section>
 
-  function setState(state, titleText, detailText, enableLink){
-    dot.className = 'status-dot ' + state;
-    title.textContent = titleText;
-    detail.textContent = detailText;
-    if(enableLink){
-      link.classList.remove('disabled');
-      link.href = 'control.html';
-      displayLink.classList.remove('disabled');
-      displayLink.href = 'display.html';
-    } else {
-      link.classList.add('disabled');
-      link.removeAttribute('href');
-      displayLink.classList.add('disabled');
-      displayLink.removeAttribute('href');
-    }
-  }
+  <section>
+    <div class="uc-wrap api">
+      <div class="eyebrow">Bitfocus Companion</div>
+      <h2>Stream Deck buttons</h2>
+      <p class="lead" style="font-size:16px;line-height:24px">Add an <strong>Internal &rsaquo; HTTP Requests</strong> action with method GET, and use the booth computer's address.</p>
+      <span class="label">Flash a message</span>
+      <code>http://192.168.1.20:3000/api/flash?message=WRAP+UP&amp;mode=urgent&amp;flash=1</code>
+      <span class="label">Start a 5 minute timer</span>
+      <code>http://192.168.1.20:3000/api/timer?minutes=5&amp;label=TIME+LEFT</code>
+      <span class="label">Clear the screen</span>
+      <code>http://192.168.1.20:3000/api/clear</code>
+      <p class="note"><code>mode</code> is dark, light or urgent. <code>flash=1</code> makes it pulse. <code>clear=10</code> clears it after 10 seconds. <code>/api/state</code> reports what is showing, how many displays are connected and whether the performer tapped.</p>
+    </div>
+  </section>
 
-  if(!DEMO_BASE || DEMO_BASE.indexOf('REPLACE_WITH') === 0){
-    setState('asleep', 'DEMO NOT CONFIGURED YET',
-      'The maintainer hasn\'t pointed this page at a running Codespace yet — try the local install below.', false);
-  } else {
-    fetch(DEMO_BASE + '/api/state', { cache: 'no-store' })
-      .then(function(r){
-        if(!r.ok) throw new Error('bad status');
-        return r.json();
-      })
-      .then(function(){
-        setState('live', 'DEMO IS LIVE',
-          'The Codespace is awake and responding — go ahead and open it.', true);
-      })
-      .catch(function(){
-        setState('asleep', 'DEMO IS ASLEEP RIGHT NOW',
-          'The Codespace has spun down from inactivity and needs the maintainer to restart it. Try again later, or run your own copy below — it takes about two minutes.', false);
-      });
-  }
-</script>
+  <section>
+    <div class="uc-wrap">
+      <div class="eyebrow">Downloads</div>
+      <h2>Latest version</h2>
+      <div class="dl">
+        <a href="downloads/Upstage-Cue-Flash-2.0.0.zip" download>Cue Flash 2.0.0 for Windows, Mac, Raspberry Pi and Linux (ZIP)</a>
+        <a href="downloads/SHA256SUMS.txt">Checksums</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="uc-footer"><div class="uc-wrap"><img src="site/mark-on-dark.svg" alt=""><div class="uc-name">Douglas Reese</div></div></footer>
 </body>
 </html>

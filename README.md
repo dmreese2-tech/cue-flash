@@ -1,115 +1,91 @@
 # Cue Flash
 
-A LAN message-flash system for cueing a speaker on stage — a control panel
-sends a message, and it appears instantly, full-screen, in high-contrast
-type on every connected iPad or iPhone. Built for tech theater / live
-event booths, and wired to trigger from Bitfocus Companion.
+Part of Upstage Systems. Cue Flash sends a message from the booth to a
+screen the presenter can see: a confidence monitor, an iPad by the
+teleprompter, or any phone or tablet on the network. Pick a quick cue,
+type a custom message, or start a countdown, and it appears full screen
+in big, high-contrast type. The presenter can tap the screen to confirm
+they saw it.
 
-**Live demo:** `https://<you>.github.io/cue-flash-server/` — a status page
-that shows whether the demo (running in a GitHub Codespace) is currently
-awake, since Codespaces sleep after inactivity and don't wake themselves
-back up. If it's asleep, the page points you at the local install below
-instead of a dead link. The demo is for trying it out only; for an actual
-show, run your own copy locally so it doesn't depend on the internet or on
-someone remembering to wake a Codespace.
+- **Control panel**: any modern browser at the booth.
+- **Display**: Safari on iPad or iPhone back to iOS 9, or any browser.
+  Add it to the Home Screen for a full-screen kiosk view.
+- **Companion**: plain HTTP URLs a Stream Deck button can hit.
+- **Live demo**: https://apps.upstage.systems/cue-flash/ runs entirely in
+  your browser, with no server, so you can try it anywhere.
 
-- **Control panel** — any modern desktop browser.
-- **Display client** — Safari on iPad/iPhone, back to iOS 9. Add it to the
-  Home Screen for a fullscreen kiosk view with no browser chrome.
-- **HTTP API** — one URL a Stream Deck button (via Companion) can hit to
-  trigger a flash.
+## What's new in 2.0
 
-## Download
+- One-tap quick cues you can edit, reorder by removing and adding, and save
+  from any custom message. Keys 1 to 9 send them.
+- Countdown timers (10, 5, 2 and 1 minutes, or any length) with a label.
+  The last minute turns amber and overtime counts up in red.
+- Auto-clear after 10, 30 or 60 seconds.
+- Presenter confirmation: the display shows "Tap to confirm" and the booth
+  sees "Seen by the presenter".
+- Confidence monitor on the control panel, with how many displays are
+  connected and a list of recent cues to resend.
+- Steadier connections: heartbeat, reconnect with backoff, and a fix for
+  displays that kept polling after the WebSocket came back.
+- Fonts are bundled, so nothing needs the internet during a show.
+- Token can be sent as an `X-CueFlash-Token` header and is checked in
+  constant time.
 
-**Option A — download the ZIP** (no git required): on the GitHub repo
-page, click **Code → Download ZIP**, then unzip it wherever you like.
+## Install and run
 
-**Option B — clone with git:**
+Requires [Node.js](https://nodejs.org) 16 or later.
+
+1. Download the latest zip from https://apps.upstage.systems/cue-flash/
+   and unzip it on the booth computer.
+2. Double-click **Start Cue Flash.command** (Mac) or
+   **Start Cue Flash.bat** (Windows). The first run installs what it needs.
+   Or run `npm install` then `npm start` in a terminal.
+3. The window prints the addresses to use, for example:
 
 ```
-git clone https://github.com/<owner>/cue-flash-server.git
-cd cue-flash-server
+Control panel:  http://192.168.1.20:3000/control.html
+Display:        http://192.168.1.20:3000/display.html
 ```
 
-## Install & run locally
+4. Open the display address on the presenter's iPad and tap **Share > Add to
+   Home Screen**. Add `?name=Lectern` to label it.
 
-Requires [Node.js](https://nodejs.org) (any recent LTS version).
+To start it automatically on a Windows booth PC, see
+[WINDOWS-STARTUP.md](WINDOWS-STARTUP.md).
+
+## Companion and HTTP API
+
+| Action | URL |
+| --- | --- |
+| Flash a message | `/api/flash?message=WRAP+UP&mode=urgent&flash=1` |
+| Message that clears itself | `/api/flash?message=SLOW+DOWN&clearAfter=30` |
+| Countdown | `/api/timer?minutes=5&label=Q%26A` |
+| Clear | `/api/clear` |
+| Current state (JSON) | `/api/state` |
+| Version | `/api/version` |
+
+`mode` is `dark`, `light` or `urgent`. Messages are capped at 80
+characters. GET and POST both work.
+
+### Optional token
+
+Start with `CUEFLASH_TOKEN=secret npm start` to require a token on
+`/api/flash`, `/api/timer` and `/api/clear`. Send it as the
+`X-CueFlash-Token` header or `?token=secret`. Enter the same token in the
+control panel's settings.
+
+### Port
+
+The default port is 3000, so existing Companion buttons keep working. Use
+`PORT=8430 npm start` to change it.
+
+## Development
 
 ```
-cd cue-flash-server
 npm install
-node server.js
+npm test          # core and server tests
+npm run build:docs  # rebuild the GitHub Pages demo and download zip in docs/
 ```
 
-You'll see:
-
-```
-Cue Flash server listening on port 3000
-Control panel:  http://<this-machine-ip>:3000/control.html
-Display client: http://<this-machine-ip>:3000/display.html
-Companion API:  http://<this-machine-ip>:3000/api/flash?message=WRAP+UP&mode=urgent&flash=1
-```
-
-Open `http://localhost:3000/control.html` on the same machine to confirm
-it's running, then find that machine's LAN IP (`ipconfig` on Windows,
-`ifconfig`/`ipconfig getifaddr en0` on Mac/Linux) so other devices on the
-network can reach it at `http://<that-ip>:3000/...`.
-
-Nothing needs internet access after `npm install` — it runs entirely on
-your local network.
-
-## iPad / iPhone display
-
-1. In Safari, go to `http://<server-ip>:3000/display.html`.
-2. Tap Share → **Add to Home Screen**.
-3. Launch it from the home screen icon for a fullscreen view with no
-   Safari UI. It reconnects automatically if Wi-Fi drops.
-
-Run this on as many devices as you want — they all receive every cue at once.
-
-## Control panel
-
-`http://<server-ip>:3000/control.html` — pick a preset or type a message,
-choose DARK/LIGHT/URGENT and STEADY/FLASHING, then **SEND TO SCREEN**.
-**CLEAR DISPLAY** blanks every connected display. To reset a display via a
-plain URL (e.g. a bookmark), use `http://<server-ip>:3000/api/clear`.
-
-## Bitfocus Companion
-
-Companion can trigger a cue with its built-in HTTP request action — no
-custom module needed.
-
-1. Add an action: **Internal → HTTP Requests → Generic HTTP Request**,
-   method **GET**.
-2. URL:
-
-   ```
-   http://<server-ip>:3000/api/flash?message=WRAP+UP&mode=urgent&flash=1
-   ```
-
-   - `message` — the text to display (spaces as `+` or `%20`)
-   - `mode` — `dark`, `light`, or `urgent`
-   - `flash` — `1` for pulsing, `0`/omit for steady
-3. Repeat per cue button. To clear: `http://<server-ip>:3000/api/clear`.
-
-The API also accepts POST with a JSON body
-(`{"message":"...", "mode":"...", "flash":true}`) if you'd rather not use
-query strings.
-
-## Keep it running automatically
-
-- **Windows** — see `WINDOWS-STARTUP.md` for installing it as a service
-  (via `node-windows`, no third-party download needed) or a Task
-  Scheduler entry.
-- **Run the public demo** — see `DEPLOY-GITHUB-CODESPACES.md` for running
-  it in a GitHub Codespace with a GitHub Pages status page that honestly
-  reports whether the Codespace is currently awake.
-
-## Notes
-
-- Message length is capped at 80 characters to keep it readable at
-  full-screen size.
-- Locally on a LAN, the API is open by default (no token). The demo
-  Codespace is also left open (no token) so visitors can freely try
-  flashing between the control panel and display tabs — don't reuse that
-  same public Codespace for anything you actually care about.
+`public/js/cueflash-core.js` holds the cue logic and is shared by the
+server and the browser demo.

@@ -2,240 +2,494 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Cue Flash — Control</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cue Flash · Control</title>
+<meta name="theme-color" content="#0B0E11">
+<link rel="icon" type="image/svg+xml" href="assets/logos/favicon.svg">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="stylesheet" href="assets/app.css">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Archivo+Black&display=swap');
-  :root{
-    --paper:#e8e5da; --ink:#0b0b0c; --amber:#ffb000; --red:#e8402c;
-  }
-  *{box-sizing:border-box;}
-  body{
-    margin:0; min-height:100vh;
-    background:var(--ink); color:var(--paper);
-    font-family:'JetBrains Mono', monospace;
-    display:flex; justify-content:center;
-  }
-  .wrap{ width:100%; max-width:520px; padding:24px 18px 40px; }
-  header{
-    display:flex; align-items:center; justify-content:space-between;
-    border-bottom:2px solid rgba(232,229,218,0.25);
-    padding-bottom:14px; margin-bottom:6px;
-  }
-  h1{ font-family:'Archivo Black', sans-serif; font-size:22px; margin:4px 0 0; }
-  .cue-num{ font-size:11px; letter-spacing:.18em; color:var(--amber); font-weight:700; }
-  #connStatus{ font-size:11px; letter-spacing:.1em; display:flex; align-items:center; gap:6px; }
-  #connDot{ width:8px; height:8px; border-radius:50%; background:#4a4a4a; }
-  #connDot.live{ background:#3fae55; }
+  main.wrap{padding-top:24px;padding-bottom:48px}
+  .layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;align-items:start}
+  @media (max-width:860px){.layout{grid-template-columns:1fr}.side{order:-1}}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:16px}
+  .panel + .panel{margin-top:16px}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+  .panel-head .label{color:var(--text)}
+  .link-btn{background:none;border:0;padding:4px 0;color:var(--text-muted);font:500 12px/16px var(--font-display);letter-spacing:.12em;text-transform:uppercase}
+  .link-btn:hover,.link-btn[aria-pressed="true"]{color:var(--accent)}
 
-  .section-label{
-    font-size:10.5px; letter-spacing:.16em; color:rgba(232,229,218,.55);
-    margin:22px 0 10px; display:flex; align-items:center; gap:8px;
-  }
-  .section-label::after{ content:''; flex:1; height:1px; background:rgba(232,229,218,.15); }
+  #conn{display:flex;align-items:center;gap:8px;font:500 12px/16px var(--font-display);letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)}
 
-  .presets{ display:flex; flex-wrap:wrap; gap:10px; }
-  .preset-btn{
-    font-family:'JetBrains Mono', monospace; font-weight:700; font-size:14px;
-    padding:14px 16px; background:transparent; border:1.5px solid rgba(232,229,218,.3);
-    color:var(--paper); border-radius:3px; cursor:pointer; flex:1 1 46%;
-  }
-  .preset-btn .tag{ display:block; font-size:9.5px; letter-spacing:.14em; color:rgba(232,229,218,.45); margin-bottom:5px; }
-  .preset-btn.urgent{ border-color:rgba(232,64,44,.55); }
-  .preset-btn.urgent .tag{ color:var(--red); }
-  .preset-btn.active-preset{ outline:2px solid var(--amber); }
+  .cues{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+  .cue{position:relative;text-align:left;min-height:64px;padding:10px 12px;border-radius:4px;border:1px solid var(--border-strong);background:var(--bg-raised);color:var(--text)}
+  .cue:hover{border-color:var(--text-faint);background:var(--surface-hover)}
+  .cue .k{position:absolute;top:8px;right:10px;font:500 11px/14px var(--font-mono);color:var(--text-faint)}
+  .cue .t{display:block;font:600 16px/20px var(--font-display);text-transform:uppercase;letter-spacing:.02em;padding-right:18px;word-break:break-word}
+  .cue .m{display:block;margin-top:4px;font:500 11px/14px var(--font-display);letter-spacing:.12em;text-transform:uppercase;color:var(--text-faint)}
+  .cue.urgent{border-color:rgba(229,83,75,.6)}
+  .cue.urgent .m{color:var(--danger)}
+  .cue.light .m{color:var(--text)}
+  .cue.armed{outline:2px solid var(--accent);outline-offset:1px}
+  .cue .x{display:none;position:absolute;top:4px;right:4px;width:28px;height:28px;border-radius:4px;border:1px solid var(--border-strong);background:var(--bg);color:var(--danger);font:600 14px/1 var(--font-sans)}
+  .editing .cue .x{display:block}
+  .editing .cue .k{display:none}
 
-  textarea{
-    width:100%; resize:none; background:rgba(232,229,218,.05);
-    border:1.5px solid rgba(232,229,218,.3); border-radius:3px; color:var(--paper);
-    font-family:'JetBrains Mono', monospace; font-size:16px; padding:14px; min-height:60px; outline:none;
-  }
-  textarea:focus{ border-color:var(--amber); }
+  .timers{display:grid;grid-template-columns:repeat(4,1fr) 1.3fr;gap:8px}
+  .timers .btn{padding:0 8px;font-family:var(--font-mono);letter-spacing:0;font-size:15px}
+  .timer-custom{display:flex;gap:8px}
+  .timer-custom input{min-width:0;text-align:center}
+  @media (max-width:520px){.timers{grid-template-columns:repeat(4,1fr)}.timer-custom{grid-column:1/-1}}
 
-  .row{ display:flex; gap:8px; margin-top:12px; }
-  .toggle-group{ display:flex; gap:8px; flex:1; }
-  .toggle{
-    flex:1; padding:12px 6px; border:1.5px solid rgba(232,229,218,.3); border-radius:3px;
-    background:transparent; color:rgba(232,229,218,.7); font-family:'JetBrains Mono', monospace;
-    font-size:12px; font-weight:700; letter-spacing:.06em; cursor:pointer;
-  }
-  .toggle.active{ background:var(--paper); color:var(--ink); border-color:var(--paper); }
-  .toggle.active.mode-urgent{ background:var(--red); color:#fff; border-color:var(--red); }
+  textarea.field{resize:vertical;min-height:72px;font-size:18px;line-height:1.35}
+  .count{font:500 12px/16px var(--font-mono);color:var(--text-faint)}
+  .count.near{color:var(--accent)}
+  .opts{display:grid;grid-template-columns:1.4fr 1fr 1.4fr;gap:8px;margin-top:12px}
+  .opts .label{display:block;margin-bottom:6px}
+  @media (max-width:640px){.opts{grid-template-columns:1fr}}
+  .actions{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:16px}
+  .actions .btn{min-height:56px;font-size:16px}
+  .row2{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 
-  #goBtn{
-    margin-top:20px; width:100%; padding:20px; background:var(--amber); color:var(--ink);
-    border:none; border-radius:4px; font-family:'Archivo Black', sans-serif; font-size:18px; letter-spacing:.08em; cursor:pointer;
-  }
-  #goBtn:disabled{ background:rgba(232,229,218,.12); color:rgba(232,229,218,.3); cursor:not-allowed; }
-  #clearBtn{
-    margin-top:10px; width:100%; padding:14px; background:transparent; color:rgba(232,229,218,.6);
-    border:1.5px solid rgba(232,229,218,.25); border-radius:4px; font-family:'JetBrains Mono', monospace;
-    font-size:13px; letter-spacing:.08em; cursor:pointer;
-  }
+  .monitor{position:relative;aspect-ratio:16/10;border-radius:4px;border:1px solid var(--border-strong);overflow:hidden;background:#0B0E11;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:6%}
+  .monitor.bg-light{background:#EDEFF2;color:#0B0E11}
+  .monitor.bg-urgent{background:var(--danger);color:#fff}
+  .monitor.bg-dark{color:#EDEFF2}
+  .monitor.warn .mt{color:var(--accent)}
+  .monitor .mt{font:800 clamp(18px,4.2vw,44px)/1.04 "Helvetica Neue",Helvetica,Arial,sans-serif;white-space:pre-wrap;word-break:break-word}
+  .monitor.is-timer .mt{font-family:var(--font-display);font-weight:600;font-size:clamp(36px,7vw,72px)}
+  .monitor .ml{font:500 12px/16px var(--font-display);letter-spacing:.12em;text-transform:uppercase;opacity:.8;margin-top:6px}
+  .monitor .idle{font:500 12px/16px var(--font-display);letter-spacing:.12em;text-transform:uppercase;color:var(--text-faint)}
+  .monitor.flashing{animation:blink 1s steps(2,start) infinite}
+  @keyframes blink{50%{opacity:.25}}
+  .monitor-foot{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:14px;color:var(--text-muted)}
+  #ackLine.seen{color:var(--ok)}
 
-  details{ margin-top:26px; border-top:1px solid rgba(232,229,218,.15); padding-top:14px; }
-  summary{ cursor:pointer; font-size:11px; letter-spacing:.1em; color:rgba(232,229,218,.5); }
-  code{ display:block; margin-top:10px; padding:10px; background:rgba(232,229,218,.06); border-radius:3px; font-size:11.5px; word-break:break-all; color:var(--paper); }
+  .recent{list-style:none;margin:0;padding:0}
+  .recent li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--border);padding:8px 0}
+  .recent li:first-child{border-top:0}
+  .recent .rt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+  .recent .rw{font:500 11px/14px var(--font-mono);color:var(--text-faint)}
+  .recent button{min-height:32px;padding:0 10px;font-size:11px}
+  .empty{color:var(--text-faint);font-size:14px}
+
+  details summary{cursor:pointer;list-style:none}
+  details summary::-webkit-details-marker{display:none}
+  .api{margin-top:12px}
+  .api .row{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .api code{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;padding:8px 10px;border-radius:4px;background:var(--bg);border:1px solid var(--border);font:500 12px/16px var(--font-mono);color:var(--text)}
+  .api .btn{min-height:34px;font-size:11px;padding:0 10px}
+  .hint{font-size:13px;color:var(--text-faint);margin:8px 0 0}
+  kbd{font:500 11px/14px var(--font-mono);padding:1px 5px;border:1px solid var(--border-strong);border-radius:3px;color:var(--text-muted)}
+
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;transition:.18s;background:var(--bg-raised);border:1px solid var(--border-strong);border-radius:4px;padding:10px 16px;font-size:14px;z-index:5}
+  #toast.show{opacity:1;transform:translateX(-50%)}
+  #toast.bad{border-color:var(--danger)}
+  .demo-only{display:none}
+  body.is-demo .demo-only{display:block}
+  body.is-demo .server-only{display:none}
+  body.embedded .app-header{display:none}
+  body.embedded main.wrap{padding-top:16px}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div>
-      <div class="cue-num">CUE FLASH — CONTROL</div>
-      <h1>SEND TO STAGE</h1>
-    </div>
-    <div id="connStatus"><span id="connDot"></span><span id="connLabel">--</span></div>
-  </header>
+<header class="app-header"><div class="wrap">
+  <img src="assets/logos/cueflash-mark-on-dark.svg" alt="">
+  <span class="title" style="font-size:20px">Cue Flash</span>
+  <span class="spacer"></span>
+  <span id="conn"><span class="dot" id="connDot"></span><span id="connLabel">Connecting</span></span>
+</div></header>
 
-  <div class="section-label">QUICK CUES</div>
-  <div class="presets" id="presets">
-    <button class="preset-btn" data-msg="5 MINUTES" data-mode="dark"><span class="tag">TIME</span>5 MINUTES</button>
-    <button class="preset-btn" data-msg="1 MINUTE" data-mode="dark"><span class="tag">TIME</span>1 MINUTE</button>
-    <button class="preset-btn urgent" data-msg="WRAP UP" data-mode="urgent"><span class="tag">ACTION</span>WRAP UP</button>
-    <button class="preset-btn urgent" data-msg="STOP" data-mode="urgent"><span class="tag">ACTION</span>STOP</button>
-    <button class="preset-btn" data-msg="SLOW DOWN" data-mode="dark"><span class="tag">PACING</span>SLOW DOWN</button>
-    <button class="preset-btn" data-msg="LOUDER" data-mode="dark"><span class="tag">AUDIO</span>LOUDER</button>
+<main class="wrap">
+<div class="layout">
+  <div class="main-col">
+    <section class="panel">
+      <div class="panel-head">
+        <span class="label">Quick cues</span>
+        <span>
+          <button class="link-btn" id="armBtn" aria-pressed="false" title="When on, a tap selects a cue and Send puts it on screen">Select, then send</button>
+          &nbsp;
+          <button class="link-btn" id="editBtn" aria-pressed="false">Edit</button>
+        </span>
+      </div>
+      <div class="cues" id="cues"></div>
+      <div class="row2" id="editRow" hidden>
+        <button class="btn" id="saveCueBtn">Save message below as a cue</button>
+        <button class="btn" id="resetCuesBtn">Reset to defaults</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><span class="label">Countdown timers</span><span class="hint" style="margin:0">Counts down on the display, then counts overtime</span></div>
+      <div class="timers" id="timers">
+        <button class="btn" data-min="10">10:00</button>
+        <button class="btn" data-min="5">5:00</button>
+        <button class="btn" data-min="2">2:00</button>
+        <button class="btn" data-min="1">1:00</button>
+        <div class="timer-custom">
+          <input class="field mono" id="timerMin" type="number" min="1" max="99" step="1" placeholder="min" aria-label="Minutes">
+          <button class="btn" id="timerGo">Start</button>
+        </div>
+      </div>
+      <input class="field" id="timerLabelInput" style="margin-top:8px" maxlength="40" placeholder="Label under the timer (default: TIME LEFT)">
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><span class="label">Custom message</span><span class="count" id="count">0 / 80</span></div>
+      <textarea class="field" id="customMsg" maxlength="80" placeholder="Type a message and press Enter"></textarea>
+      <div class="opts">
+        <div><span class="label">Look</span>
+          <div class="seg" id="modeSeg">
+            <button data-mode="dark" aria-pressed="true">Dark</button>
+            <button data-mode="light" aria-pressed="false">Light</button>
+            <button data-mode="urgent" aria-pressed="false" class="is-urgent">Urgent</button>
+          </div></div>
+        <div><span class="label">Motion</span>
+          <div class="seg" id="flashSeg">
+            <button data-flash="0" aria-pressed="true">Steady</button>
+            <button data-flash="1" aria-pressed="false">Flash</button>
+          </div></div>
+        <div><span class="label">Clear after</span>
+          <div class="seg" id="clearSeg">
+            <button data-clear="0" aria-pressed="true">Off</button>
+            <button data-clear="10" aria-pressed="false">10s</button>
+            <button data-clear="30" aria-pressed="false">30s</button>
+            <button data-clear="60" aria-pressed="false">60s</button>
+          </div></div>
+      </div>
+      <div class="actions">
+        <button class="btn primary" id="sendBtn" disabled>Send to screen</button>
+        <button class="btn danger" id="clearBtn">Clear</button>
+      </div>
+      <p class="hint"><kbd>1</kbd>&ndash;<kbd>9</kbd> send quick cues &middot; <kbd>Enter</kbd> sends the message &middot; <kbd>Esc</kbd> clears the screen</p>
+    </section>
   </div>
 
-  <div class="section-label">CUSTOM MESSAGE</div>
-  <textarea id="customMsg" placeholder="Type a message to flash…" maxlength="80"></textarea>
+  <aside class="side">
+    <section class="panel">
+      <div class="panel-head"><span class="label">On the display now</span><span class="label" id="displayCount">0 displays</span></div>
+      <div class="monitor bg-dark" id="monitor"><span class="idle">Screen clear</span></div>
+      <div class="monitor-foot"><span id="ackLine">&nbsp;</span><span id="sentAt" class="mono" style="font-size:12px"></span></div>
+    </section>
 
-  <div class="section-label">ACCESS TOKEN <span style="text-transform:none; letter-spacing:0;">(leave blank on local network)</span></div>
-  <input id="tokenInput" type="password" placeholder="Access token" style="width:100%; background:rgba(232,229,218,.05); border:1.5px solid rgba(232,229,218,.3); border-radius:3px; color:var(--paper); font-family:'JetBrains Mono', monospace; font-size:14px; padding:12px; outline:none;">
+    <section class="panel">
+      <div class="panel-head"><span class="label">Recent</span></div>
+      <ul class="recent" id="recent"><li class="empty">Nothing sent yet.</li></ul>
+    </section>
 
-  <div class="row">
-    <div class="toggle-group" id="modeGroup">
-      <button class="toggle active" data-mode="dark">DARK</button>
-      <button class="toggle" data-mode="light">LIGHT</button>
-      <button class="toggle" data-mode="urgent">URGENT</button>
-    </div>
-  </div>
-  <div class="row">
-    <div class="toggle-group" id="flashGroup">
-      <button class="toggle active" data-flash="off">STEADY</button>
-      <button class="toggle" data-flash="on">FLASHING</button>
-    </div>
-  </div>
-
-  <button id="goBtn" disabled>SEND TO SCREEN</button>
-  <button id="clearBtn">CLEAR DISPLAY</button>
-
-  <details>
-    <summary>COMPANION / API REFERENCE</summary>
-    <code id="apiSample">GET /api/flash?message=WRAP+UP&amp;mode=urgent&amp;flash=1</code>
-    <code id="apiClear">GET /api/clear</code>
-  </details>
+    <section class="panel">
+      <details>
+        <summary class="label" style="color:var(--text)">Companion and settings &rsaquo;</summary>
+        <div class="api" id="api"></div>
+        <div class="server-only" style="margin-top:16px">
+          <span class="label">Access token</span>
+          <input class="field" id="tokenInput" type="password" autocomplete="off" placeholder="Leave blank on the booth network" style="margin-top:6px">
+        </div>
+        <p class="hint demo-only">In the demo, nothing leaves this browser. Open the display in another tab or window of this browser and cues reach it instantly.</p>
+      </details>
+    </section>
+  </aside>
 </div>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
 
+<script src="js/config.js"></script>
+<script src="js/cueflash-core.js"></script>
+<script src="js/cueflash-link.js"></script>
 <script>
-  var customMsg = document.getElementById('customMsg');
-  var tokenInput = document.getElementById('tokenInput');
-  var goBtn = document.getElementById('goBtn');
-  var clearBtn = document.getElementById('clearBtn');
-  var modeGroup = document.getElementById('modeGroup');
-  var flashGroup = document.getElementById('flashGroup');
-  var presets = document.getElementById('presets');
-  var connDot = document.getElementById('connDot');
-  var connLabel = document.getElementById('connLabel');
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var isDemo = CueLink.transport === 'demo';
+  if (isDemo) document.body.classList.add('is-demo');
+  if (/[?&]embed=1/.test(location.search)) document.body.classList.add('embedded');
 
-  // Remember the token locally so it's a one-time entry per browser
-  tokenInput.value = localStorage.getItem('cueflash_token') || '';
-  tokenInput.addEventListener('input', function () {
-    localStorage.setItem('cueflash_token', tokenInput.value);
+  // ---------- stored settings ----------
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem('cueflash.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem('cueflash.' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+
+  var DEFAULT_CUES = [
+    { text: 'WRAP UP', mode: 'urgent', flash: true, tag: 'Action' },
+    { text: 'STOP', mode: 'urgent', flash: true, tag: 'Action' },
+    { text: 'SLOW DOWN', mode: 'dark', flash: false, tag: 'Pacing' },
+    { text: 'SPEED UP', mode: 'dark', flash: false, tag: 'Pacing' },
+    { text: 'LOUDER', mode: 'dark', flash: false, tag: 'Audio' },
+    { text: 'MIC IS OFF', mode: 'urgent', flash: false, tag: 'Audio' },
+    { text: 'LOOK AT CAMERA', mode: 'light', flash: false, tag: 'Video' },
+    { text: 'TAKE QUESTIONS', mode: 'light', flash: false, tag: 'Program' },
+    { text: 'HOLD FOR APPLAUSE', mode: 'dark', flash: false, tag: 'Program' }
+  ];
+  var cues = store.get('cues.v2', null) || DEFAULT_CUES.slice();
+  var opts = { mode: 'dark', flash: false, clear: store.get('clear', 0) };
+  var armMode = store.get('arm', false);
+  var armed = -1;
+  var recent = store.get('recent', []);
+  var current = null, ack = null, displays = 0, offset = 0;
+
+  // ---------- toast ----------
+  var toastTimer;
+  function toast(msg, bad) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'show' + (bad ? ' bad' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = ''; }, 2600);
+  }
+
+  // ---------- link ----------
+  var link = CueLink.open({
+    role: 'control',
+    token: function () { return $('tokenInput').value.trim(); },
+    onStatus: setConn,
+    onSnapshot: function (snap) {
+      if (snap.serverTime) offset = snap.serverTime - Date.now();
+      current = snap.state; ack = snap.ack; displays = snap.displays || 0;
+      renderMonitor();
+    }
   });
 
-  var currentPresetMsg = '';
-  var currentMode = 'dark';
-  var currentFlash = false;
+  function setConn(s) {
+    var dot = $('connDot'), lab = $('connLabel');
+    dot.className = 'dot ' + (s === 'live' || s === 'demo' ? 'live' : s === 'poll' ? 'poll' : 'down');
+    lab.textContent = s === 'demo' ? 'Demo · in this browser' : s === 'live' ? 'Server connected' : s === 'poll' ? 'Server (slow link)' : 'No server';
+  }
 
-  function setMode(mode){
-    currentMode = mode;
-    Array.prototype.forEach.call(modeGroup.children, function(b){
-      var isActive = b.dataset.mode === mode;
-      b.classList.toggle('active', isActive);
-      b.classList.toggle('mode-urgent', isActive && mode === 'urgent');
+  function send(action, payload, note) {
+    link.send(action, payload, function (err) {
+      if (err) {
+        toast(err.status === 401 ? 'Token rejected. Check Companion and settings.' : 'Not sent: ' + err.error, true);
+        return;
+      }
+      if (note) addRecent(note);
+      if (!displays && action !== 'clear') toast('Sent, but no display is connected yet.', true);
     });
   }
-  function setFlash(on){
-    currentFlash = on;
-    Array.prototype.forEach.call(flashGroup.children, function(b){
-      b.classList.toggle('active', (b.dataset.flash === 'on') === on);
+
+  function sendMessage(text, mode, flash) {
+    text = String(text || '').trim();
+    if (!text) return;
+    send('flash', { message: text, mode: mode, flash: flash, clearAfter: opts.clear },
+      { kind: 'message', text: text, mode: mode, flash: flash });
+  }
+  function sendTimer(minutes) {
+    var m = Math.round(Number(minutes));
+    if (!(m >= 1 && m <= 99)) { toast('Pick 1 to 99 minutes.', true); return; }
+    var label = $('timerLabelInput').value.trim();
+    send('timer', { minutes: m, label: label, mode: opts.mode, flash: false },
+      { kind: 'timer', minutes: m, label: label, mode: opts.mode });
+  }
+  function clearScreen() { send('clear', {}); }
+
+  // ---------- quick cues ----------
+  function renderCues() {
+    var box = $('cues');
+    box.innerHTML = '';
+    cues.forEach(function (c, i) {
+      var b = document.createElement('button');
+      b.className = 'cue ' + c.mode + (i === armed ? ' armed' : '');
+      b.type = 'button';
+      b.innerHTML = '<span class="k"></span><span class="t"></span><span class="m"></span><span class="x" title="Remove">&times;</span>';
+      b.querySelector('.k').textContent = i < 9 ? String(i + 1) : '';
+      b.querySelector('.t').textContent = c.text;
+      b.querySelector('.m').textContent = (c.tag ? c.tag + ' · ' : '') + c.mode + (c.flash ? ' · flash' : '');
+      b.addEventListener('click', function (e) {
+        if ($('cues').classList.contains('editing')) {
+          if (e.target.classList.contains('x')) { cues.splice(i, 1); saveCues(); }
+          else { $('customMsg').value = c.text; setMode(c.mode); setFlash(c.flash); updateCount(); }
+          return;
+        }
+        fireCue(i);
+      });
+      box.appendChild(b);
     });
   }
-  modeGroup.addEventListener('click', function(e){
-    var btn = e.target.closest('.toggle'); if(!btn) return; setMode(btn.dataset.mode);
-  });
-  flashGroup.addEventListener('click', function(e){
-    var btn = e.target.closest('.toggle'); if(!btn) return; setFlash(btn.dataset.flash === 'on');
-  });
+  function saveCues() { store.set('cues.v2', cues); armed = -1; renderCues(); }
 
-  function updateGoState(){
-    var text = customMsg.value.trim() || currentPresetMsg;
-    goBtn.disabled = !text;
+  function fireCue(i) {
+    var c = cues[i];
+    if (!c) return;
+    if (armMode) {
+      armed = i; renderCues();
+      $('customMsg').value = ''; updateCount();
+      $('sendBtn').disabled = false;
+      $('sendBtn').textContent = 'Send ' + c.text;
+      return;
+    }
+    sendMessage(c.text, c.mode, c.flash);
   }
-  customMsg.addEventListener('input', function(){
-    currentPresetMsg = '';
-    Array.prototype.forEach.call(presets.querySelectorAll('.preset-btn'), function(b){ b.classList.remove('active-preset'); });
-    updateGoState();
-  });
 
-  presets.addEventListener('click', function(e){
-    var btn = e.target.closest('.preset-btn'); if(!btn) return;
-    currentPresetMsg = btn.dataset.msg;
-    customMsg.value = '';
-    Array.prototype.forEach.call(presets.querySelectorAll('.preset-btn'), function(b){ b.classList.remove('active-preset'); });
-    btn.classList.add('active-preset');
-    setMode(btn.dataset.mode === 'urgent' ? 'urgent' : 'dark');
-    updateGoState();
+  $('editBtn').addEventListener('click', function () {
+    var on = !$('cues').classList.contains('editing');
+    $('cues').classList.toggle('editing', on);
+    $('editRow').hidden = !on;
+    this.setAttribute('aria-pressed', String(on));
+    this.textContent = on ? 'Done' : 'Edit';
   });
+  $('armBtn').addEventListener('click', function () {
+    armMode = !armMode; store.set('arm', armMode); armed = -1;
+    this.setAttribute('aria-pressed', String(armMode));
+    renderCues(); updateSend();
+    toast(armMode ? 'A tap now selects a cue. Press Send to show it.' : 'A tap on a quick cue now sends it at once.');
+  });
+  $('armBtn').setAttribute('aria-pressed', String(armMode));
+  $('saveCueBtn').addEventListener('click', function () {
+    var t = $('customMsg').value.trim();
+    if (!t) { toast('Type the message first, then save it.', true); return; }
+    cues.push({ text: t, mode: opts.mode, flash: opts.flash, tag: 'Custom' });
+    saveCues(); toast('Saved as a quick cue.');
+  });
+  $('resetCuesBtn').addEventListener('click', function () { cues = DEFAULT_CUES.slice(); saveCues(); });
 
-  function sendFlash(){
-    var text = customMsg.value.trim() || currentPresetMsg;
-    if(!text) return;
-    var url = '/api/flash?message=' + encodeURIComponent(text) + '&mode=' + currentMode + '&flash=' + (currentFlash ? '1':'0');
-    if(tokenInput.value) url += '&token=' + encodeURIComponent(tokenInput.value);
-    fetch(url).then(function(r){
-      if(r.status === 401){ alert('Access token rejected — check the token field.'); }
-    }).catch(function(){});
+  // ---------- timers ----------
+  $('timers').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-min]');
+    if (b) sendTimer(b.getAttribute('data-min'));
+  });
+  $('timerGo').addEventListener('click', function () { sendTimer($('timerMin').value); });
+  $('timerMin').addEventListener('keydown', function (e) { if (e.key === 'Enter') sendTimer(this.value); });
+
+  // ---------- custom message + options ----------
+  function seg(id, attr, val) {
+    Array.prototype.forEach.call($(id).children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute(attr) === String(val))); });
   }
-  goBtn.addEventListener('click', sendFlash);
-  clearBtn.addEventListener('click', function(){
-    var url = '/api/clear';
-    if(tokenInput.value) url += '?token=' + encodeURIComponent(tokenInput.value);
-    fetch(url).then(function(r){
-      if(r.status === 401){ alert('Access token rejected — check the token field.'); }
-    }).catch(function(){});
+  function setMode(m) { opts.mode = m; seg('modeSeg', 'data-mode', m); }
+  function setFlash(f) { opts.flash = !!f; seg('flashSeg', 'data-flash', f ? 1 : 0); }
+  function setClear(c) { opts.clear = Number(c) || 0; store.set('clear', opts.clear); seg('clearSeg', 'data-clear', opts.clear); }
+  $('modeSeg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setMode(b.getAttribute('data-mode')); });
+  $('flashSeg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setFlash(b.getAttribute('data-flash') === '1'); });
+  $('clearSeg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) setClear(b.getAttribute('data-clear')); });
+  setClear(opts.clear);
+
+  function updateCount() {
+    var n = $('customMsg').value.length;
+    $('count').textContent = n + ' / ' + CueCore.MAX_MESSAGE;
+    $('count').className = 'count' + (n > 64 ? ' near' : '');
+    if (n) { armed = -1; renderCues(); }
+    updateSend();
+    renderApi();
+  }
+  function updateSend() {
+    var t = $('customMsg').value.trim();
+    var b = $('sendBtn');
+    if (t) { b.disabled = false; b.textContent = 'Send to screen'; }
+    else if (armMode && armed >= 0) { b.disabled = false; }
+    else { b.disabled = true; b.textContent = 'Send to screen'; }
+  }
+  $('customMsg').addEventListener('input', updateCount);
+  $('customMsg').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('sendBtn').click(); }
+    if (e.key === 'Escape') { this.blur(); }
+  });
+  $('sendBtn').addEventListener('click', function () {
+    var t = $('customMsg').value.trim();
+    if (t) { sendMessage(t, opts.mode, opts.flash); return; }
+    if (armMode && armed >= 0) { var c = cues[armed]; armed = -1; renderCues(); updateSend(); sendMessage(c.text, c.mode, c.flash); }
+  });
+  $('clearBtn').addEventListener('click', clearScreen);
+
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target.tagName || '').toLowerCase();
+    if (e.key === 'Escape' && tag !== 'textarea' && tag !== 'input') { clearScreen(); return; }
+    if (tag === 'textarea' || tag === 'input' || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (/^[1-9]$/.test(e.key)) { fireCue(Number(e.key) - 1); }
   });
 
-  // live-update the API reference sample as options change
-  function refreshSample(){
-    var text = (customMsg.value.trim() || currentPresetMsg || 'WRAP UP').replace(/ /g,'+');
-    var tok = tokenInput.value ? ('&token=' + encodeURIComponent(tokenInput.value)) : '';
-    document.getElementById('apiSample').textContent =
-      'GET /api/flash?message=' + text + '&mode=' + currentMode + '&flash=' + (currentFlash?'1':'0') + tok;
+  // ---------- recent ----------
+  function addRecent(item) {
+    item.at = Date.now();
+    recent = [item].concat(recent.filter(function (r) {
+      return !(r.kind === item.kind && r.text === item.text && r.minutes === item.minutes && r.mode === item.mode);
+    })).slice(0, 8);
+    store.set('recent', recent);
+    renderRecent();
   }
-  tokenInput.addEventListener('input', refreshSample);
-  modeGroup.addEventListener('click', refreshSample);
-  flashGroup.addEventListener('click', refreshSample);
-  presets.addEventListener('click', refreshSample);
-  customMsg.addEventListener('input', refreshSample);
-
-  // connection indicator (polls /api/state just to confirm the server is reachable)
-  function checkConn(){
-    fetch('/api/state').then(function(r){
-      connDot.classList.toggle('live', r.ok);
-      connLabel.textContent = r.ok ? 'SERVER OK' : 'NO SERVER';
-    }).catch(function(){
-      connDot.classList.remove('live');
-      connLabel.textContent = 'NO SERVER';
+  function renderRecent() {
+    var ul = $('recent');
+    ul.innerHTML = '';
+    if (!recent.length) { ul.innerHTML = '<li class="empty">Nothing sent yet.</li>'; return; }
+    recent.forEach(function (r) {
+      var li = document.createElement('li');
+      li.innerHTML = '<span class="rt"></span><span class="rw"></span><button class="btn" type="button">Resend</button>';
+      li.querySelector('.rt').textContent = r.kind === 'timer' ? r.minutes + ':00 timer' + (r.label ? ' · ' + r.label : '') : r.text;
+      li.querySelector('.rw').textContent = new Date(r.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      li.querySelector('button').addEventListener('click', function () {
+        if (r.kind === 'timer') { $('timerLabelInput').value = r.label || ''; sendTimer(r.minutes); }
+        else sendMessage(r.text, r.mode, r.flash);
+      });
+      ul.appendChild(li);
     });
   }
-  checkConn();
-  setInterval(checkConn, 5000);
 
-  updateGoState();
-  refreshSample();
+  // ---------- confidence monitor ----------
+  var monTimer = null;
+  function renderMonitor() {
+    var mon = $('monitor');
+    $('displayCount').textContent = displays + (displays === 1 ? ' display' : ' displays');
+    clearInterval(monTimer); monTimer = null;
+    if (!current || !current.active) {
+      mon.className = 'monitor bg-dark';
+      mon.innerHTML = '<span class="idle">Screen clear</span>';
+      $('ackLine').textContent = '\u00a0'; $('ackLine').className = '';
+      $('sentAt').textContent = '';
+      return;
+    }
+    mon.innerHTML = '<div class="mt"></div><div class="ml"></div>';
+    if (current.kind === 'timer') {
+      var tick = function () {
+        var left = current.endsAt - (Date.now() + offset);
+        var over = left <= 0;
+        mon.className = 'monitor is-timer bg-' + (over ? 'urgent' : current.mode) + (!over && left <= 60000 ? ' warn' : '') + (over ? ' flashing' : '');
+        mon.querySelector('.mt').textContent = CueCore.formatClock(left);
+      };
+      mon.querySelector('.ml').textContent = current.message || 'Time left';
+      tick(); monTimer = setInterval(tick, 250);
+    } else {
+      mon.className = 'monitor bg-' + current.mode + (current.flash ? ' flashing' : '');
+      mon.querySelector('.mt').textContent = current.message;
+    }
+    var seen = ack && ack.id === current.id;
+    $('ackLine').className = seen ? 'seen' : '';
+    $('ackLine').textContent = seen
+      ? '\u2713 Seen by the presenter at ' + new Date(ack.at - offset).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+      : (displays ? 'Waiting for the presenter to tap' : 'No display connected');
+    $('sentAt').textContent = 'Sent ' + new Date(current.ts - offset).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' }) +
+      (current.clearAt ? ' · clears in ' + Math.round((current.clearAt - current.ts) / 1000) + 's' : '');
+  }
+
+  // ---------- Companion reference ----------
+  function renderApi() {
+    var base = link.apiBase();
+    var text = $('customMsg').value.trim() || 'WRAP UP';
+    var rows = [
+      ['Flash a message', base + '/api/flash?message=' + encodeURIComponent(text).replace(/%20/g, '+') + '&mode=' + opts.mode + '&flash=' + (opts.flash ? 1 : 0) + (opts.clear ? '&clear=' + opts.clear : '')],
+      ['Start a 5 minute timer', base + '/api/timer?minutes=5&label=TIME+LEFT'],
+      ['Clear the screen', base + '/api/clear'],
+      ['Status for feedback', base + '/api/state']
+    ];
+    var box = $('api');
+    box.innerHTML = '<p class="hint" style="margin-top:0">In Companion, add an Internal &rsaquo; HTTP Requests action with method GET and one of these URLs.' +
+      (isDemo ? ' In the demo these point at a booth computer, since the demo has no server.' : '') + '</p>';
+    rows.forEach(function (r) {
+      var row = document.createElement('div');
+      row.className = 'row';
+      row.innerHTML = '<code></code><button class="btn" type="button">Copy</button>';
+      row.querySelector('code').textContent = r[1];
+      row.querySelector('code').title = r[0];
+      row.querySelector('button').addEventListener('click', function () {
+        if (navigator.clipboard) navigator.clipboard.writeText(r[1]).then(function () { toast('Copied: ' + r[0]); }, function () { toast('Copy failed', true); });
+      });
+      box.appendChild(row);
+    });
+  }
+
+  // Token is kept in this browser only.
+  $('tokenInput').value = store.get('token', '');
+  $('tokenInput').addEventListener('input', function () { store.set('token', this.value); });
+
+  renderCues(); renderRecent(); renderMonitor(); renderApi(); updateSend();
+})();
 </script>
 </body>
 </html>
